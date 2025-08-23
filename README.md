@@ -1,5 +1,4 @@
-# Al-Ghazali RAG System - نظام الاستعلام الذكي للغزالي
-
+# Al-Ghazali RAG System 
 A comprehensive Retrieval-Augmented Generation (RAG) system for Al-Ghazali's works including "المنقذ من الضلال" (The Deliverer from Error) and "ميزان العمل" (The Scale of Action).
 
 ## 📚 Project Overview
