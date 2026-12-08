@@ -1,0 +1,10 @@
+# Core RAG
+sentence-transformers>=3.0
+chromadb>=0.5
+numpy>=1.24
+# LLM calls (all providers go through plain HTTPS)
+requests>=2.31
+# Web interfaces
+flask>=3.0
+# Tests
+pytest>=8.0

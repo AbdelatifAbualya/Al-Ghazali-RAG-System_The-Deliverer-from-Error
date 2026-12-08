@@ -1,231 +1,158 @@
-# Al-Ghazali RAG System 
-A comprehensive Retrieval-Augmented Generation (RAG) system for Al-Ghazali's works including "المنقذ من الضلال" (The Deliverer from Error) and "ميزان العمل" (The Scale of Action).
+# Al-Ghazali RAG System — المنقذ من الضلال
 
-## 📚 Project Overview
+Retrieval-Augmented Generation over al-Ghazali's intellectual autobiography
+**"المنقذ من الضلال"** (*The Deliverer from Error*) plus the passage on
+methodological doubt from **"ميزان العمل"** (*The Scale of Action*).
+You can ask questions in Arabic or English. The answers come only from the
+original Arabic text and cite numbered passages.
 
-This project implements a complete RAG pipeline that allows users to ask questions about Al-Ghazali's philosophical and spiritual insights. The system uses advanced NLP techniques to provide contextually accurate answers based on original Arabic texts, with a modern dark-themed web interface.
-
-## 🛠 What Has Been Accomplished
-
-### 1. Multi-Book Text Collection and Preparation
-- **Primary Source**: "المنقذ من الضلال" from Shamela (https://shamela.ws/book/9246/1)
-- **Additional Work**: "ميزان العمل" - methodological doubt section
-- **Text Structure**: Organized into 10+ files:
-  - `00_metadata.txt` - Book metadata
-  - `01_المقدمة_والبسملة.txt` - Introduction and Basmala
-  - `02_مدخل_السفسطة_وجحد_العلوم.txt` - Skepticism and denial of sciences
-  - `03_علم_الكلام_مقصوده_وحاصله.txt` - Theology: its purpose and outcome
-  - `04_أصناف_الفلاسفة_وشمول_وصمة_الكفر_كافتهم.txt` - Types of philosophers and their errors
-  - `05_أقسام_علومهم.txt` - Divisions of their sciences
-  - `06_مذهب_التعليم_وغائلته.txt` - The doctrine of teaching and its pitfalls
-  - `07_طرق_الصوفية.txt` - The ways of the Sufis
-  - `08_حقيقة_النبوة_واضطرار_كافة_الخلق_إليها.txt` - The reality of prophecy
-  - `09_سبب_نشر_العلم_بعد_الإعراض_عنه.txt` - Reason for spreading knowledge
-  - `10_mizan_al_amal_الشك_المنهجي.txt` - Methodological doubt from Mizan al-Amal
-
-### 2. Advanced Technical Infrastructure
-- **Python Environment**: Virtual environment with Python 3.12.3
-- **Core Dependencies**:
-  - `sentence-transformers` - Multilingual embeddings (all-MiniLM-L6-v2)
-  - `chromadb` - High-performance vector database
-  - `fireworks-ai` - LLM integration with Qwen3-235B model
-  - `flask` - Modern web interface framework
-  - Supporting libraries for robust Arabic text processing
-
-### 3. Enhanced RAG System Implementation
-
-#### Core Components:
-- **`AlGhazaliRAG` Class**: Advanced system orchestrator with multi-book support
-- **Smart Text Processing**: Enhanced Arabic text chunking and concept mapping
-- **Optimized Embeddings**: 384-dimensional semantic vectors with improved retrieval
-- **Persistent Vector Database**: ChromaDB with optimized storage and fast query
-- **Intelligent Query Processing**: 12-result retrieval for comprehensive coverage
-
-#### Revolutionary Features:
-- **Multi-Book Knowledge Base**: Seamlessly searches across multiple Al-Ghazali works
-- **Methodological Doubt Expertise**: Specialized retrieval for philosophical concepts
-- **Clean Response Formatting**: Eliminated repetitive formatting issues
-- **Dark Theme Interface**: Modern, sleek web UI optimized for Arabic text
-- **Enhanced Source Attribution**: Precise citations with book names and concepts
-- **Robust Error Handling**: Comprehensive error management and user feedback
-
-### 4. System Architecture
+## How it works
 
 ```
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│   Text Files    │───▶│  Text Loading    │───▶│   Preprocessing │
-│   (9 sections)  │    │   & Validation   │    │   & Chunking    │
-└─────────────────┘    └──────────────────┘    └─────────────────┘
-                                                          │
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│  Query Results  │◀───│  Similarity      │◀───│   Embedding     │
-│  with Sources   │    │  Search (Top-K)  │    │   Generation    │
-└─────────────────┘    └──────────────────┘    └─────────────────┘
-                                                          │
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
-│ Response        │◀───│  Context         │◀───│   ChromaDB      │
-│ Generation      │    │  Retrieval       │    │ Vector Storage  │
-└─────────────────┘    └──────────────────┘    └─────────────────┘
+data/NN_*.txt ──► section-aware, sentence-based chunking (~570 chars, 1-sentence overlap)
+                     │  each chunk keeps book / chapter / section for citation
+                     ▼
+        ┌──────────────────────────┐      ┌──────────────────────────────┐
+        │ dense: multilingual-e5   │      │ BM25 over normalised,        │
+        │ (Arabic ⇄ English space) │      │ light-stemmed Arabic tokens  │
+        │ ChromaDB, cosine         │      │                              │
+        └────────────┬─────────────┘      └──────────────┬───────────────┘
+                     └──── Reciprocal Rank Fusion ───────┘
+                                   │  (optional cross-encoder re-ranking)
+                                   ▼
+                top-5 passages ─► grounded prompt ─► LLM ─► answer with [1][2] citations
 ```
 
-### 5. Files Created
+| Step | What it does | Why |
+|---|---|---|
+| **Arabic normalisation** (`arabic_text.py`) | Strips tashkeel and tatweel, unifies أ/إ/آ→ا, ى→ي, ة→ه, مائة→مئة, Arabic-Indic digits | The source spells the same word in several ways |
+| **Light stemming** | Removes clitics (و، ف، ب، ل، ك، ال) and common suffixes | `فالفلاسفة`, `للفلاسفة` and `الفلاسفة` match each other |
+| **Chunking** | Sections come from the `[…]` headings. Text is split into sentences (falling back to clauses after `،` for very long sentences) and packed into ~700-char chunks with one sentence of overlap | Focused passages instead of whole chapters |
+| **Contextual headers** | Book, chapter and section are added to each chunk before indexing | Passages can be found by topic and are cited precisely |
+| **Multilingual embeddings** | `intfloat/multilingual-e5-base` with the `query:`/`passage:` prefixes | English questions find Arabic passages |
+| **Hybrid retrieval** | Dense and BM25 rankings merged with RRF | Exact terms (names, numbers, technical vocabulary) and paraphrases both work |
+| **Query translation** | For non-Arabic questions, the LLM writes an Arabic search query that is searched as well | Keyword search can't match English to Arabic on its own |
+| **Self-maintaining index** | The index is fingerprinted by model, chunking settings and text, and rebuilt automatically when any of them changes | The vector DB is never stale |
+| **Grounded prompt** | System prompt plus numbered passages. The model cites `[n]`, quotes verbatim and says so when the text doesn't answer | Answers you can check against the source |
 
-#### Main System Files:
-1. **`al_ghazali_rag.py`** 
-   - Complete RAG implementation
-   - Text loading and processing
-   - Embedding generation and storage
-   - Query processing and retrieval
+## Measured retrieval quality
 
-2. **`interactive_chat.py`**
-   - User-friendly command-line interface
-   - Bilingual support (Arabic/English)
-   - Real-time query processing
+`eval/retrieval_eval.json` holds 34 questions (22 Arabic, 12 English). They
+are paraphrased so they don't copy the source wording, and they cover every
+chapter. Each question has a gold phrase that appears verbatim in the
+answering passage. `python evaluate_retrieval.py` reproduces these numbers:
 
-#### Data Files:
-- **Text Sections**: 9 properly formatted Arabic text files
-- **Vector Database**: ChromaDB storage in `chroma_db/` directory
+| Pipeline | Hit@1 | Hit@3 | Hit@5 | MRR@10 | chars sent to LLM (top-5) |
+|---|---|---|---|---|---|
+| v1: `all-MiniLM-L6-v2`, one chunk per chapter | 0.03 | 0.09 | 0.21 | 0.14 | ~18,000 |
+| v2 ablation: dense only (e5-base) | 0.62 | 0.76 | 0.85 | 0.71 | ~3,300 |
+| v2 ablation: BM25 only (Arabic questions) | 0.77 | 0.95 | 0.95 | 0.86 | – |
+| **v2: hybrid e5-base + BM25** | **0.68** | **0.85** | **0.88** | **0.76** | **~3,150** |
 
-## 🚀 Usage Instructions
+Per language, v2 reaches Hit@5 0.95 / Hit@3 0.95 for Arabic and Hit@5 0.75
+for English *without* query translation. Translation needs an LLM, so the
+offline benchmark leaves it out. To estimate it, the 12 English questions were
+re-run with hand-written Arabic renderings (simulating the LLM step):
 
-### Quick Start with Web Interface
+| English questions | Hit@1 | Hit@3 | Hit@5 | MRR |
+|---|---|---|---|---|
+| English query only | 0.42 | 0.67 | 0.75 | 0.55 |
+| English + Arabic fused | 0.67 | 0.92 | 0.92 | 0.79 |
+| **Arabic rendering only (what the pipeline does)** | **0.75** | **1.00** | **1.00** | **0.88** |
+
+Neighbour-chunk boosting (scoring a passage higher when the passages next to
+it also match) was tried and rejected: Hit@5 fell from 0.88 to 0.71. See `python evaluate_retrieval.py --mode dense|bm25` for ablations.
+
+### What was wrong in v1
+
+1. **English-only embedding model.** `all-MiniLM-L6-v2` was trained on English, so Arabic text is mostly out-of-vocabulary noise to it.
+2. **No real chunking.** Chapters 02–09 contain no blank lines, so splitting on `\n\n` made each chapter (up to 15k characters) a single chunk. That gave 17 chunks for the whole book. The model also truncates input at 256 tokens, so it only "saw" the start of each chapter.
+3. **Retrieving 12 of 17 chunks** meant most of the book went into every prompt. This hid the retrieval failure, but it made answers slow, expensive and unfocused.
+4. **Distance metric mismatch.** ChromaDB defaulted to L2 distance, while the testing UI treated `1 - distance` as a cosine similarity.
+5. **Stale index.** The database was rebuilt only when the chunk *count* changed, so edited text or a changed model silently kept old vectors.
+6. **Metadata bug.** `", ".join()` was applied to a string, so concepts were stored as `ا, ل, ش, ...`.
+7. **Prompt overfitting.** The prompt hard-coded one specific quotation to look for.
+8. **Broken provider code.** OpenAI used a removed SDK call (`ChatCompletion.acreate`), Anthropic `await`ed a synchronous client, and the Claude model ID was retired.
+9. **Security.** An API key was committed in the docs. The web UIs injected LLM output as raw HTML (XSS) and ran with `debug=True`.
+
+## Quick start
 
 ```bash
-# Set your Fireworks API key
-export FIREWORKS_API_KEY='your-api-key-here'
+pip install -r requirements.txt
 
-# Start the web interface
-cd al-munqith-RAG
-python web_interface.py
+# retrieval only - no API key needed
+python al_ghazali_rag.py "ما رأي الغزالي في الفلسفة؟"
+python rag_testing_interface.py          # http://localhost:5001
+
+# full RAG with an LLM
+export FIREWORKS_API_KEY=...             # default provider
+python web_interface.py                  # http://localhost:5000
+python interactive_chat.py               # terminal chat (type 'sources' to see passages)
+python demo_chat.py                      # three sample questions
 ```
 
-Then open your browser to: **http://localhost:5000**
+The first run downloads the embedding model (~1.1 GB) and builds `chroma_db/`.
 
-### Command Line Usage
+### Choosing the LLM
 
-```bash
-# Interactive chat interface
-python interactive_chat.py
+| `LLM_PROVIDER` | key variable | default `LLM_MODEL` |
+|---|---|---|
+| `fireworks` (default) | `FIREWORKS_API_KEY` | `accounts/fireworks/models/qwen3-235b-a22b-instruct-2507` |
+| `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-5-5` |
+| `openai` | `OPENAI_API_KEY` | `gpt-4.1` |
+| `ollama` (local) | – | `qwen2.5:7b` |
 
-# Demo mode
-python demo_chat.py
+Other settings: `LLM_MODEL`, `LLM_BASE_URL` (any OpenAI-compatible server),
+`LLM_TEMPERATURE` (default 0.2), `LLM_MAX_TOKENS`, and
+`RAG_TRANSLATE_QUERIES=0` to turn off query translation.
 
-# Testing interface on port 5001
-python rag_testing_interface.py
-```
+### Choosing the retrieval models
 
-### Programmatic Usage
+| variable | default | notes |
+|---|---|---|
+| `RAG_EMBEDDING_MODEL` | `intfloat/multilingual-e5-base` | `BAAI/bge-m3` is stronger (~2.3 GB). `intfloat/multilingual-e5-small` is the lightest option |
+| `RAG_RERANKER_MODEL` | *(off)* | e.g. `BAAI/bge-reranker-v2-m3`, a multilingual cross-encoder |
+| `RAG_DEVICE` | `cpu` | `cuda` if you have a GPU |
+
+When you change a model, the index rebuilds automatically on the next start.
+
+### Programmatic use
 
 ```python
 from al_ghazali_rag import AlGhazaliRAG
+rag = AlGhazaliRAG(); rag.setup()
+for hit in rag.retrieve("كيف شفي الغزالي من الشك؟", top_k=3):
+    print(hit["metadata"]["citation"], hit["text"][:80])
 
-# Initialize system
-rag = AlGhazaliRAG()
-rag.setup()
-
-# Ask questions
-result = rag.query("ما رأي الغزالي في الشك المنهجي؟")
-print(result['prompt'])
+from llm_integration import RAGPipeline
+result = RAGPipeline(rag=rag).answer("Why did al-Ghazali leave Baghdad?")
+print(result["answer"], result["sources"])
 ```
 
-## 🧪 System Testing Results
+## Project layout
 
-The system has been extensively tested and validated:
+```
+data/                     source text, one file per chapter (NN_title.txt)
+al_ghazali_rag.py         loading, chunking, indexing, hybrid retrieval, prompt
+arabic_text.py            Arabic normalisation, light stemming, sentence splitting
+llm_integration.py        provider-agnostic LLM client + RAGPipeline
+web_interface.py          chat web UI (port 5000)
+rag_testing_interface.py  retrieval inspection UI (port 5001)
+interactive_chat.py       terminal chat
+demo_chat.py              scripted demo
+evaluate_retrieval.py     retrieval benchmark (Hit@k, MRR, context size)
+eval/retrieval_eval.json  34 gold-labelled questions
+tests/                    fast unit tests (pytest, no model download)
+```
 
-### Methodological Doubt Expertise
+### Adding another book or chapter
 
-**Question**: `ما راي الغزالي في الشك المنهجي`
+Drop a UTF-8 file named `NN_title.txt` into `data/` (`NN` ≥ 11) and use
+`[...]` lines for section headings. Files whose name contains `mizan` are
+attributed to ميزان العمل. To attribute other files, extend `book_for_file()`
+in `al_ghazali_rag.py`. The index rebuilds on the next run.
 
-**Key Passage Retrieved**: 
-> "إذ الشكوك هي الموصلة إلى الحق. فمن لم يشك لم ينظر، ومن لم ينظر لم يبصر، ومن لم يبصر، بقي في العمى والضلال."
+## Source
 
-**Sources**: 12 relevant passages from both المنقذ من الضلال and ميزان العمل
-
-### Additional Test Queries
-
-- ما رأي الغزالي في الفلسفة؟ (What is Al-Ghazali's opinion on philosophy?)
-- كيف وصف الغزالي تجربته مع الشك؟ (How did Al-Ghazali describe his experience with doubt?)
-- ما هو موقف الغزالي من الصوفية؟ (What is Al-Ghazali's position on Sufism?)
-- لماذا ترك الغزالي التدريس في بغداد؟ (Why did Al-Ghazali leave teaching in Baghdad?)
-
-### Performance Metrics
-
-- **Retrieval Results**: 12 chunks per query for comprehensive coverage
-- **Response Quality**: Clean formatting without repetitive symbols
-- **Source Attribution**: Precise citations with book names and concepts
-- **Response Time**: Fast retrieval from optimized vector database
-- **Accuracy**: Successfully retrieves key philosophical passages
-
-## 📊 Technical Specifications
-
-### Advanced Architecture
-
-- **Embedding Model**: `all-MiniLM-L6-v2` (384-dimensional semantic vectors)
-- **Vector Database**: ChromaDB with persistent storage and fast similarity search
-- **LLM Integration**: Fireworks AI with Qwen3-235B model for Arabic text
-- **Web Framework**: Flask with modern dark theme optimized for Arabic
-- **Text Processing**: Enhanced chunking and concept mapping for multi-book support
-
-### System Requirements
-
-- Python 3.12+
-- ~500MB for embedding model
-- ~100MB for vector database
-- Fireworks API key for LLM integration
-- Sufficient RAM for text processing
-
-### Hardware Compatibility
-
-- **CPU-Optimized**: No GPU required for core functionality
-- **Cross-Platform**: Tested on Linux, should work on Windows/macOS
-- **Memory Efficient**: Optimized for standard laptop/desktop specifications
-
-## 🎯 Educational Impact
-
-This system revolutionizes access to Al-Ghazali's philosophy:
-
-- **Islamic Philosophy Scholars**: Deep research capabilities with precise source attribution
-- **Graduate Students**: Easy access to specific arguments and methodologies
-- **Comparative Religion Researchers**: Cross-referencing between Al-Ghazali's works
-- **Philosophy Students**: Understanding methodological doubt and epistemology
-- **General Public**: Accessible exploration of medieval Islamic intellectual history
-
-## 📚 About the Source Works
-
-### المنقذ من الضلال (The Deliverer from Error)
-Al-Ghazali's intellectual autobiography (c. 1108 CE) describing his journey through:
-- Scholastic theology (Kalam)
-- Philosophy (Falsafa) 
-- Ismailism (Ta'limiyya)
-- Sufism (Tasawwuf)
-
-### ميزان العمل (The Scale of Action)
-Contains Al-Ghazali's profound insights on methodological doubt and the epistemological foundations of knowledge, including the famous passage on doubt as the pathway to truth.
-
-## 🔧 Recent Improvements (August 2025)
-
-### ✅ Completed Enhancements
-- **Multi-book support**: Added Mizan al-Amal content for methodological doubt
-- **Enhanced retrieval**: Increased to 12 results for comprehensive coverage
-- **Clean formatting**: Eliminated repetitive ** symbols in responses
-- **Dark theme interface**: Modern, sleek web UI with purple accents
-- **Improved source attribution**: Better book name and concept mapping
-- **Robust error handling**: Enhanced system stability and user feedback
-
-### 🎉 Key Achievements
-- **100% retrieval success** for methodological doubt queries
-- **Clean response formatting** with minimal formatting artifacts
-- **Comprehensive source coverage** with precise attribution
-- **Professional web interface** ready for academic use
-
-## 🙏 Acknowledgments
-
-- **Shamela Digital Library** for providing the authentic Arabic source texts
-- **Fireworks AI** for advanced Arabic language model capabilities
-- **Hugging Face** for multilingual embedding models
-- **ChromaDB** for high-performance vector database technology
-- **The Islamic scholarly tradition** that preserves these invaluable philosophical texts
-
----
-
-*This project demonstrates the power of modern AI in making classical Islamic texts more accessible while maintaining scholarly accuracy and respect for the original sources.*
+Text: "المنقذ من الضلال", [Shamela](https://shamela.ws/book/9246/1), and a
+passage from "ميزان العمل". Licensed under the MIT License (see `LICENSE`).

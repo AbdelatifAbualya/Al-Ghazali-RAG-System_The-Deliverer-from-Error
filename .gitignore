@@ -1,0 +1,13 @@
+# Generated vector index (rebuilt automatically from data/)
+chroma_db/
+# Saved chat sessions and eval outputs
+sessions/
+eval/results*.json
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+# Secrets
+.env
